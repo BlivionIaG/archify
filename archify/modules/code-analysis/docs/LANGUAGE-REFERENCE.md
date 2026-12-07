@@ -89,7 +89,7 @@ node archify/bin/archify.mjs code-analysis check /path/to/project --language cpp
 C and C++ require an existing compilation database, matching Python clang
 bindings and an installed libclang. The adapter captures active includes,
 source definitions and bounded direct-call navigation under each recorded
-translation-unit context. See [C/C++ support and limitations](C_CPP.md) for
+translation-unit context; `.hip` (HIP) units join the same selection when their database entry selects HIP. See [C/C++ support and limitations](C_CPP.md) for
 configuration, platform status, questions and unknowns.
 
 ## Evidence

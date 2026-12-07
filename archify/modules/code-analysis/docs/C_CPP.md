@@ -1,8 +1,9 @@
 # C and C++ source analysis
 
 Use `--language c` for C translation units or `--language cpp` for a C++ project.
-The C++ selection also includes `.c` translation units listed in the same
-compilation database. Each run still analyzes one language selection. Headers
+The C++ selection also includes `.c` and `.hip` translation units listed in the
+same compilation database; HIP kernels use the same libclang parser and are
+reported under the `cpp` selection. Each run still analyzes one language selection. Headers
 derive their language and active preprocessor branches from an including
 translation unit; their suffix alone does not select a parser mode.
 
@@ -57,6 +58,31 @@ node archify/bin/archify.mjs code-analysis check /path/to/project --language cpp
 `--fail-on never` is useful for initial inspection; it does not certify a clean
 project. `check` and `prepare` expose the same captured facts in receipts and
 the offline analysis view.
+
+## HIP translation units
+
+HIP sources (`.hip`) are parsed by the same adapter when their compilation
+database entry selects HIP. libclang is not a driver, so the command must carry
+the HIP mode and the include roots, and Archify adds the two implicit
+directories a compiler driver would supply: the ROCm include root derived from
+`--rocm-path=` and the clang resource include that provides
+`__clang_hip_runtime_wrapper.h`. A device-only ROCm build command works as a
+database entry after dropping output options:
+
+```json
+{ "directory": "/path/to/project", "file": "kernels/add.hip",
+  "arguments": ["clang", "-x", "hip", "--rocm-path=/opt/rocm",
+    "--offload-arch=gfx1030", "-nogpulib", "-std=c++17",
+    "-Iabi", "-Ikernels/hip", "-c", "kernels/add.hip"] }
+```
+
+`-nogpulib` skips the ROCm device library, which parsing does not need.
+`--cuda-device-only` is a driver option that libclang does not implement; omit
+it, or the device-library lookup fails. Host-mode parsing still evaluates the
+project headers, so architecture guards that only fire under
+`__HIP_DEVICE_COMPILE__` stay inactive. Kernel attributes, address spaces,
+wavefront assumptions and `.hsaco` contents are not facts this adapter
+produces.
 
 ## Evidence and limits
 
