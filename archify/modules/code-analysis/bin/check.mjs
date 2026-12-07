@@ -18,7 +18,9 @@ export const USAGE = `Usage:
                               [--reason text] [--json]
 
 Analyzes <repo-root> headlessly and exits 1 when an open finding reaches
---fail-on (default: warning). With --ir (and optional --map), also maps code
+--fail-on (default: warning). --language all runs one analysis per detected
+language, writes each under <out>/<language> and fails when any language fails;
+baseline, comparison and diagram artifacts apply to a single language. With --ir (and optional --map), also maps code
 modules and findings onto the architecture diagram components and reports
 unmapped modules and undeclared component-level imports without changing the gate.
 Findings accepted in --baseline do not fail the run unless their evidence changed
@@ -65,6 +67,7 @@ export async function runCheck(argv) {
   const { baselineFrom, acceptFinding, revokeFinding } = await import('../lib/review.mjs');
 
   const root = path.resolve(repo);
+  if (options['--language'] === 'all') return runAllLanguages(root, options);
   const baselineFile = options['--baseline'] ? path.resolve(options['--baseline']) : null;
   const writeBaseline = (doc, action, id) => {
     saveBaseline(baselineFile, doc);
@@ -121,6 +124,43 @@ export async function runCheck(argv) {
 
   const finish = lock => finishCheck({ root, out, options, irDoc, mapDoc, baselineFile, explicitPrevious, facts, config, otherLanguages, graph, findings, lock });
   return out ? withAnalysisOutput(out, finish) : finish(null);
+}
+
+// One analysis per detected language; artifacts stay per language so each run
+// keeps the single-language schema, gate and comparison behavior.
+const ALL_EXCLUSIVE = ['--ir', '--map', '--baseline', '--compare', '--accept', '--revoke', '--update-baseline'];
+
+async function runAllLanguages(root, options) {
+  const unsupported = ALL_EXCLUSIVE.filter((key) => options[key]);
+  if (unsupported.length) fail('cli/usage', `--language all runs one analysis per detected language; ${unsupported.join(', ')} applies to a single language.`, {
+    subject: { option: '--language' },
+    supportedFixes: ['run the command once per language with --language <id>'],
+  });
+  const { detectAdapters } = await import('../extract/index.mjs');
+  const { loadConfig } = await import('../lib/analysis.mjs');
+  const detected = detectAdapters(root, loadConfig(options['--config'] || null));
+  if (!detected.length) fail('extract/adapter-undetected', 'No language adapter matched the analyzed directory.', {
+    subject: { root }, supportedFixes: ['point at a directory containing supported source files'],
+  });
+  const out = options['--out'] ? path.resolve(options['--out']) : null;
+  const languages = [];
+  for (const entry of detected) {
+    const argv = [root, '--language', entry.adapter, '--fail-on', options['--fail-on']];
+    if (options['--config']) argv.push('--config', options['--config']);
+    if (options['--new-only']) argv.push('--new-only');
+    if (out) argv.push('--out', path.join(out, entry.adapter));
+    try {
+      const result = await runCheck(argv);
+      languages.push({ language: entry.adapter, files: entry.files, status: result.receipt.status, exitCode: result.exitCode,
+        verdict: result.receipt.verdict, counts: result.receipt.counts, out: out ? path.join(out, entry.adapter) : null });
+    } catch (error) {
+      if (!(error instanceof DiagnosticError)) throw error;
+      languages.push({ language: entry.adapter, files: entry.files, status: 'error', exitCode: 2, out: out ? path.join(out, entry.adapter) : null,
+        diagnostics: error.diagnostics });
+    }
+  }
+  const exitCode = languages.reduce((max, entry) => Math.max(max, entry.exitCode), 0);
+  return { exitCode, receipt: receipt(exitCode ? 'failed' : 'ok', { command: 'check', action: 'all', root, out, languages }) };
 }
 
 async function finishCheck({ root, out, options, irDoc, mapDoc, baselineFile, explicitPrevious, facts, config, otherLanguages, graph, findings, lock }) {
@@ -259,6 +299,13 @@ const CLI = fileURLToPath(new URL('../../../bin/archify.mjs', import.meta.url));
 const TERMINAL_CONTROLS = /[\u0000-\u001f\u007f-\u009f]/g;
 
 export function formatText(r) {
+  if (r.action === 'all') return [
+    `Code analysis: ${r.status} — ${r.languages.length} language${r.languages.length === 1 ? '' : 's'} analyzed`,
+    ...r.languages.map((entry) => entry.status === 'error'
+      ? `  ${entry.language} · ${entry.files} files · analysis error${entry.out ? ` · ${entry.out}` : ''}`
+      : `  ${({ py: 'Python', ts: 'JS/TS', java: 'Java', go: 'Go', rust: 'Rust', zig: 'Zig', c: 'C', cpp: 'C++' })[entry.language] || entry.language} · ${entry.files} files · ${entry.verdict} (${entry.counts.error} error, ${entry.counts.warning} warning, ${entry.counts.info} info open)${entry.out ? ` · ${entry.out}` : ''}`),
+    '  Each language has its own facts, findings and gate; compare and baseline per language.',
+  ].map(formatTerminalText).join('\n');
   if (r.action === 'accept-finding' || r.action === 'revoke-finding') return [
     `${r.action === 'accept-finding' ? 'Accepted' : 'Revoked acceptance for'} ${r.id}`,
     `  Baseline: ${r.baseline} (${r.entries} accepted entries)`,

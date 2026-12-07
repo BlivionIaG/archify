@@ -88,7 +88,11 @@ If the architecture JSON changes or becomes unavailable after startup, the analy
 
 JavaScript, TypeScript, Python, Java, Go, Rust, Zig, C and C++ are selectable. Select one
 with `--language ts|py|java|go|rust|zig|c|cpp`; `ts` covers both JavaScript and TypeScript, and `cpp` covers C++ and HIP translation units.
-Each run uses one adapter; the [language reference](LANGUAGE-REFERENCE.md) has example commands and limits. A JS/TS or Python tree that also holds `.java` files
+`--language all` runs one analysis per detected language: each language keeps its
+own facts, findings and gate under `<out>/<language>`, and the command fails when
+any language fails. Baseline, comparison and `--ir` artifacts stay per language
+(pass an explicit `--language <id>` for them). Each single-language run uses one
+adapter; the [language reference](LANGUAGE-REFERENCE.md) has example commands and limits. A JS/TS or Python tree that also holds `.java` files
 keeps its language unless its root has a Maven/Gradle build file (see the
 [upgrade note](JAVA.md)). Choose explicitly for a mixed-language root. Add
 `--map overlay-map.json` when you need an explicit mapping between diagram

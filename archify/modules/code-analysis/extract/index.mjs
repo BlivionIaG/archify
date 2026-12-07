@@ -14,6 +14,39 @@ import { JAVA_BUILD_MARKERS, listFiles } from './shared/files.mjs';
 const INVENTORY_ADAPTERS = [tsAdapter, pyAdapter, javaAdapter, goAdapter, rustAdapter, zigAdapter];
 const ADAPTERS = [...INVENTORY_ADAPTERS, cAdapter, cppAdapter];
 
+function matchedAdapters(root, config) {
+  const files = listFiles(root, config);
+  const matched = ADAPTERS.filter((a) => INVENTORY_ADAPTERS.includes(a)
+    ? a.detect(root, config, files)
+    : a.detect(root, config));
+  // A JS/TS or Python tree that also holds Java sources (an Android folder,
+  // a build helper) keeps the language it was analyzed in before Java
+  // support; the left-out Java files are reported like any other language's.
+  // A root Maven/Gradle build or Gradle settings file keeps Java eligible.
+  const javaProject = [...JAVA_BUILD_MARKERS, 'settings.gradle', 'settings.gradle.kts'].some((name) => fs.existsSync(path.join(root, name)));
+  const withoutJava = matched.length > 1 && !javaProject ? matched.filter((a) => a !== javaAdapter) : matched;
+  // A C++ translation-unit selection also covers C translation units from the
+  // same compilation database; a mixed C/C++ project is one adapter choice.
+  const detected = withoutJava.includes(cppAdapter) ? withoutJava.filter((a) => a !== cAdapter) : withoutJava;
+  return { files, matched, detected };
+}
+
+function adapterFileCount(adapter, { files, matched, detected }, root, config) {
+  const own = INVENTORY_ADAPTERS.includes(adapter)
+    ? adapter.countSources(root, config, files)
+    : adapter.countSources(root, config);
+  // A C++ selection also holds the C translation units its database covers.
+  return own + (adapter === cppAdapter && matched.includes(cAdapter) && detected.includes(cppAdapter)
+    ? cAdapter.countSources(root, config)
+    : 0);
+}
+
+// Every adapter that matches the root, for whole-repository runs (--language all).
+export function detectAdapters(root, config) {
+  const matched = matchedAdapters(root, config);
+  return matched.detected.map((adapter) => ({ adapter: adapter.id, files: adapterFileCount(adapter, matched, root, config) }));
+}
+
 export function selectAdapter(root, config, requested) {
   const supported = ADAPTERS.map((a) => a.id);
   if (requested) {
@@ -24,31 +57,15 @@ export function selectAdapter(root, config, requested) {
     });
     return adapter;
   }
-  const files = listFiles(root, config);
-  const matched = ADAPTERS.filter((a) => INVENTORY_ADAPTERS.includes(a)
-    ? a.detect(root, config, files)
-    : a.detect(root, config));
-  if (!matched.length) fail('extract/adapter-undetected', 'No language adapter matched the analyzed directory.', {
+  const matched = matchedAdapters(root, config);
+  const { detected } = matched;
+  if (!detected.length) fail('extract/adapter-undetected', 'No language adapter matched the analyzed directory.', {
     subject: { root }, evidence: { supported },
     supportedFixes: ['point at a directory containing supported source files', 'pass --language explicitly'],
   });
-  // A JS/TS or Python tree that also holds Java sources (an Android folder,
-  // a build helper) keeps the language it was analyzed in before Java
-  // support; the left-out Java files are reported like any other language's.
-  // A root Maven/Gradle build or Gradle settings file keeps Java eligible.
-  const javaProject = [...JAVA_BUILD_MARKERS, 'settings.gradle', 'settings.gradle.kts'].some((name) => fs.existsSync(path.join(root, name)));
-  const withoutJava = matched.length > 1 && !javaProject ? matched.filter((a) => a !== javaAdapter) : matched;
-  // A C++ translation-unit selection also covers C translation units from the
-  // same compilation database; a mixed C/C++ project is one adapter choice.
-  const detected = withoutJava.includes(cppAdapter) ? withoutJava.filter((a) => a !== cAdapter) : withoutJava;
   if (detected.length > 1) {
-    const cFiles = matched.includes(cAdapter) && detected.includes(cppAdapter) ? cAdapter.countSources(root, config) : 0;
     const counts = detected
-      .map((a) => ({
-        adapter: a.id,
-        files: INVENTORY_ADAPTERS.includes(a) ? a.countSources(root, config, files)
-          : a.countSources(root, config) + (a === cppAdapter ? cFiles : 0),
-      }))
+      .map((adapter) => ({ adapter: adapter.id, files: adapterFileCount(adapter, matched, root, config) }))
       .sort((a, b) => b.files - a.files || (a.adapter < b.adapter ? -1 : 1));
     const total = counts.reduce((sum, count) => sum + count.files, 0);
     const leading = counts[0];
