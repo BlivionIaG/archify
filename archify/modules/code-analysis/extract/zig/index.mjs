@@ -16,13 +16,30 @@ export const id = 'zig';
 // as a package marker but is not itself analyzed as Zig source.
 export const PACKAGE_MARKERS = ['build.zig.zon'];
 export const REVISION = 1;
+const DEFAULTS = JSON.parse(fs.readFileSync(new URL('../../config/defaults.json', import.meta.url), 'utf8'));
 const ZIG_EXT = /\.zig$/;
+const ZIG_INCLUDE = ['**/*.zig'];
+const ZIG_TEST_ROLE = '**/*_test.zig';
+
+// Zig keeps its own default include and test role so the shared defaults (and
+// the configuration digest of every other language) stay unchanged, the same
+// way the C/C++ adapter supplies its own include set.
+export function zigConfig(config) {
+  const untouched = (values, defaults) => Array.isArray(values) && Array.isArray(defaults)
+    && values.length === defaults.length && defaults.every((glob, index) => glob === values[index]);
+  const include = untouched(config.include, DEFAULTS.include) ? ZIG_INCLUDE : config.include;
+  const roles = config.roles && untouched(config.roles.test, DEFAULTS.roles?.test)
+    ? { ...config.roles, test: [...config.roles.test, ZIG_TEST_ROLE] }
+    : config.roles;
+  return { ...config, include, roles };
+}
 const helper = fileURLToPath(new URL('./extract.zig', import.meta.url));
 
-export const detect = (root, config, files = listFiles(root, config)) => countSources(root, config, files) > 0;
-export const countSources = (root, config, files = listFiles(root, config)) => files.filter((file) => ZIG_EXT.test(file)).length;
+export const detect = (root, config) => countSources(root, config) > 0;
+export const countSources = (root, config, files = listFiles(root, zigConfig(config))) => files.filter((file) => ZIG_EXT.test(file)).length;
 
 export function extract(root, config) {
+  config = zigConfig(config);
   const absRoot = path.resolve(root);
   const { contents: snapshot, packageMarkers } = snapshotSources(
     absRoot, config, (file) => ZIG_EXT.test(file), PACKAGE_MARKERS,
