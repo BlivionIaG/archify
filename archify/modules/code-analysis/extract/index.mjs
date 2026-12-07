@@ -14,11 +14,11 @@ import { JAVA_BUILD_MARKERS, listFiles } from './shared/files.mjs';
 const INVENTORY_ADAPTERS = [tsAdapter, pyAdapter, javaAdapter, goAdapter, rustAdapter];
 const ADAPTERS = [...INVENTORY_ADAPTERS, cAdapter, cppAdapter, zigAdapter];
 
-function matchedAdapters(root, config) {
+function matchedAdapters(root, config, { exhaustive = false } = {}) {
   const files = listFiles(root, config);
   const matched = ADAPTERS.filter((a) => INVENTORY_ADAPTERS.includes(a)
     ? a.detect(root, config, files)
-    : a.detect(root, config));
+    : (exhaustive && a.present ? a.present(root, config) : a.detect(root, config)));
   // A JS/TS or Python tree that also holds Java sources (an Android folder,
   // a build helper) keeps the language it was analyzed in before Java
   // support; the left-out Java files are reported like any other language's.
@@ -43,7 +43,7 @@ function adapterFileCount(adapter, { files, matched, detected }, root, config) {
 
 // Every adapter that matches the root, for whole-repository runs (--language all).
 export function detectAdapters(root, config) {
-  const matched = matchedAdapters(root, config);
+  const matched = matchedAdapters(root, config, { exhaustive: true });
   return matched.detected.map((adapter) => ({ adapter: adapter.id, files: adapterFileCount(adapter, matched, root, config) }));
 }
 

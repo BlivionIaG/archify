@@ -42,6 +42,8 @@ const ZIG_MARKERS = ['build.zig', 'build.zig.zon'];
 export const eligible = (root, config) => (config.include || []).some((glob) => ZIG_EXT.test(glob))
   || ZIG_MARKERS.some((name) => fs.existsSync(path.join(root, name)));
 export const detect = (root, config) => eligible(root, config) && countSources(root, config) > 0;
+// Whole-repository runs list every Zig tree, marker or not.
+export const present = (root, config) => countSources(root, config) > 0;
 export const countSources = (root, config, files = listFiles(root, zigConfig(config))) => files.filter((file) => ZIG_EXT.test(file)).length;
 
 export function extract(root, config) {
