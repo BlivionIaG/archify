@@ -35,7 +35,13 @@ export function zigConfig(config) {
 }
 const helper = fileURLToPath(new URL('./extract.zig', import.meta.url));
 
-export const detect = (root, config) => countSources(root, config) > 0;
+// Implicit detection reads the tree only for a Zig project marker or when the
+// configuration opts in with a .zig include pattern, so analyses of other
+// languages keep a single source inventory walk.
+const ZIG_MARKERS = ['build.zig', 'build.zig.zon'];
+export const eligible = (root, config) => (config.include || []).some((glob) => ZIG_EXT.test(glob))
+  || ZIG_MARKERS.some((name) => fs.existsSync(path.join(root, name)));
+export const detect = (root, config) => eligible(root, config) && countSources(root, config) > 0;
 export const countSources = (root, config, files = listFiles(root, zigConfig(config))) => files.filter((file) => ZIG_EXT.test(file)).length;
 
 export function extract(root, config) {
