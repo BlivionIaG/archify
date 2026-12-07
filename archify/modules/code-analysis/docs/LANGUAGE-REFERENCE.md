@@ -80,6 +80,19 @@ compilation, unsupported paths, macros and unresolved dispatch retain explicit
 uncertainty. See [Rust support and limitations](RUST.md) for toolchain,
 workspace, call-model and source-question details.
 
+## Zig
+
+```sh
+node archify/bin/archify.mjs code-analysis check /path/to/zig-project --language zig --out out/zig
+```
+
+Zig analysis uses the compiler's own parser (`std.zig.Ast`) through a helper
+compiled with `zig run`; the tested release is 0.17.1 and `ARCHIFY_ZIG` selects
+another executable. Relative `@import` specifiers resolve to captured files;
+package module names from the build graph stay external. Functions inside named
+containers are measured with source-level complexity and brace nesting. The
+project is never built or executed. See [Zig support and limitations](ZIG.md).
+
 ## C and C++
 
 ```sh
