@@ -79,6 +79,7 @@
             "java",
             "go",
             "rust",
+            "zig",
             "c",
             "cpp"
           ]
