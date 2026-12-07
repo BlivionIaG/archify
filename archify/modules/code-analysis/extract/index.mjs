@@ -89,7 +89,12 @@ export function selectAdapter(root, config, requested) {
 // Report source counts for languages outside the selected adapter's coverage.
 export function otherLanguageFiles(root, config, selectedId) {
   const files = listFiles(root, config);
+  const count = (a) => {
+    if (INVENTORY_ADAPTERS.includes(a)) return a.countSources(root, config, files);
+    // An adapter with an eligibility gate (Zig) reads the tree only for its marker.
+    return a.eligible && !a.eligible(root, config) ? 0 : a.countSources(root, config);
+  };
   return ADAPTERS.filter((a) => a.id !== selectedId && !(selectedId === 'cpp' && a.id === 'c'))
-    .map((a) => ({ adapter: a.id, files: INVENTORY_ADAPTERS.includes(a) ? a.countSources(root, config, files) : a.countSources(root, config) }))
+    .map((a) => ({ adapter: a.id, files: count(a) }))
     .filter((x) => x.files > 0);
 }
