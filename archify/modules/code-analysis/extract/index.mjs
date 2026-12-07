@@ -11,8 +11,8 @@ import path from 'node:path';
 import { fail } from './shared/diagnostics.mjs';
 import { JAVA_BUILD_MARKERS, listFiles } from './shared/files.mjs';
 
-const INVENTORY_ADAPTERS = [tsAdapter, pyAdapter, javaAdapter, goAdapter, rustAdapter, zigAdapter];
-const ADAPTERS = [...INVENTORY_ADAPTERS, cAdapter, cppAdapter];
+const INVENTORY_ADAPTERS = [tsAdapter, pyAdapter, javaAdapter, goAdapter, rustAdapter];
+const ADAPTERS = [...INVENTORY_ADAPTERS, cAdapter, cppAdapter, zigAdapter];
 
 export function selectAdapter(root, config, requested) {
   const supported = ADAPTERS.map((a) => a.id);
@@ -73,6 +73,6 @@ export function selectAdapter(root, config, requested) {
 export function otherLanguageFiles(root, config, selectedId) {
   const files = listFiles(root, config);
   return ADAPTERS.filter((a) => a.id !== selectedId && !(selectedId === 'cpp' && a.id === 'c'))
-    .map((a) => ({ adapter: a.id, files: a.countSources(root, config, files) }))
+    .map((a) => ({ adapter: a.id, files: INVENTORY_ADAPTERS.includes(a) ? a.countSources(root, config, files) : a.countSources(root, config) }))
     .filter((x) => x.files > 0);
 }
