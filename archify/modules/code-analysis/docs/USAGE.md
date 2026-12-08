@@ -88,7 +88,7 @@ If the architecture JSON changes or becomes unavailable after startup, the analy
 
 JavaScript, TypeScript, Python, Java, Go, Rust, Zig, C and C++ are selectable. Select one
 with `--language ts|py|java|go|rust|zig|c|cpp`; `ts` covers both JavaScript and TypeScript, and `cpp` covers C++ and HIP translation units.
-`--language all` runs one analysis per detected language: each language keeps its
+`check --language all` runs one analysis per detected language: each language keeps its
 own facts, findings and gate under `<out>/<language>`, and the command fails when
 any language fails. Baseline, comparison and `--ir` artifacts stay per language
 (pass an explicit `--language <id>` for them). Each single-language run uses one
