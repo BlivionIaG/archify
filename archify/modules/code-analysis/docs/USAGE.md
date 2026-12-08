@@ -87,8 +87,8 @@ The source panel marks captured changes against the base commit: green gutters f
 If the architecture JSON changes or becomes unavailable after startup, the analysis request is rejected and the page asks you to regenerate the diagram. Restart with the updated JSON and open the new URL. The server never rewrites your input JSON or silently combines a new architecture with the previous diagram.
 
 JavaScript, TypeScript, Python, Java, Go, Rust, Zig, C and C++ are selectable. Select one
-with `--language ts|py|java|go|rust|zig|c|cpp|all`; `ts` covers both JavaScript and TypeScript, and `cpp` covers C++ and HIP translation units.
-`--language all` runs one analysis per detected language: each language keeps its
+with `--language ts|py|java|go|rust|zig|c|cpp`; `ts` covers both JavaScript and TypeScript, and `cpp` covers C++ and HIP translation units.
+`check --language all` runs one analysis per detected language: each language keeps its
 own facts, findings and gate under `<out>/<language>`, and the command fails when
 any language fails. Baseline, comparison and `--ir` artifacts stay per language
 (pass an explicit `--language <id>` for them). Each single-language run uses one
