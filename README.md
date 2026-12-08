@@ -165,7 +165,7 @@ Archify traced [`mco-org/mco`](https://github.com/mco-org/mco) at `9f1a1cf` and 
 |---|---|
 | [![Atlas star map: modules around a ring, file dependencies drawn across it, findings and coupling in the side panel](docs/assets/code-analysis-views/atlas.png)](archify/modules/code-analysis/docs/USAGE.md) | [![Atlas 3D: the most-depended-on module as the trunk, other modules branching at the height of their dependency layer](docs/assets/code-analysis-views/atlas-3d.png)](archify/modules/code-analysis/docs/USAGE.md) |
 
-**Architecture Diagnosis** reads a repository and shows how it actually hangs together: dependency cycles, tightly coupled modules, complexity hotspots and layer-rule breaks, each linked to the source behind it, with a fix task you can hand back to your agent. Pair it with an architecture diagram and every component shows its issue count. JS/TS, Python, Java, Go, Rust, C and C++ are supported; the result is one offline HTML file.
+**Architecture Diagnosis** reads a repository and shows how it actually hangs together: dependency cycles, tightly coupled modules, complexity hotspots and layer-rule breaks, each linked to the source behind it, with a fix task you can hand back to your agent. Pair it with an architecture diagram and every component shows its issue count. JS/TS, Python, Java, Go, Rust, Zig, C and C++ (including HIP `.hip` translation units) are supported; the result is one offline HTML file. Machine-readable reports are versioned: `findings.json` is the CI contract and the [report schemas](archify/modules/code-analysis/README.md#report-schemas) ship with the analyzers.
 
 ```text
 Use archify Code Analysis on this repository: show module coupling, dependency cycles and hotspots.

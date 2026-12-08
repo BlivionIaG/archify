@@ -18,7 +18,7 @@ are incomparable and cannot be used for `--new-only` gating.
 
 Code Analysis is Archify's integrated static code analysis module, imported from
 Bauify (commit 4bb811c) and maintained here. It reads source dependencies
-(JavaScript, TypeScript, Python, Java, Go, Rust, C and C++), folds files into
+(JavaScript, TypeScript, Python, Java, Go, Rust, Zig, C and C++, including HIP `.hip` translation units), folds files into
 modules, checks import cycles, coupling, function complexity and configured
 architecture boundaries, and presents a standalone workbench with Atlas. An
 optional authored architecture diagram remains unchanged and can be aligned
@@ -103,7 +103,7 @@ and Ajv with SARIF draft/format support) ship pre-bundled in
 regenerate them by running `pnpm run build:vendor` from `archify/modules/code-analysis/`
 after changing those pinned versions. Open the URL the command
 prints and keep the process running. Options:
-`--language ts|py|java|go|rust|c|cpp` (choose explicitly for a mixed-language root), `--map overlay-map.json`
+`--language ts|py|java|go|rust|zig|c|cpp|all` (choose explicitly for a mixed-language root, or `all` for one analysis per detected language), `--map overlay-map.json`
 (`{"componentId": ["moduleId", …]}` when the IR's `sources` do not say which
 modules a component stands for), `--config file.json` (thresholds, include /
 exclude, roles), `--quality standard|showcase` (passed to `archify deliver`).
@@ -118,9 +118,29 @@ after the click, `analysis/raw-facts.json`, `analysis/module-graph.json`,
 `analysis/repo.analysis.html` — the delivered page plus the appended analysis
 layer, self-contained. `analysis/view-context.json` retains the original view
 mapping and scope so review decisions can rebuild that captured page without a
-new analysis. Click **Re-analyze** for a fresh analysis after changing
-source code or the `--config` file; only a changed architecture JSON needs a
-restart. The previous run is kept in `analysis.previous/` and compared with.
+new analysis. Click **Re-analyze** for a fresh analysis after changing source
+code or the `--config` file; only a changed architecture JSON needs a restart.
+The previous run is kept in `analysis.previous/` and compared with.
+
+## Report schemas
+
+The JSON files `check` and `prepare` write are published as JSON Schema (draft
+2020-12) next to the analyzers in `schemas/`:
+
+| File / input | Schema | Contract |
+|---|---|---|
+| `analysis/findings.json` | [findings.schema.json](schemas/findings.schema.json) | Consumer contract for CI and review tooling; `schema_version` is `1`, and a breaking change bumps it |
+| `analysis/raw-facts.json` | [raw-facts.schema.json](schemas/raw-facts.schema.json) | Adapter-internal extraction facts; `languageScope` is a per-language object, so the shape grows when an adapter adds coverage |
+| `analysis/module-graph.json` | [module-graph.schema.json](schemas/module-graph.schema.json) | Internal graph between extraction and rules |
+| Baseline file (`--baseline`) | [baseline.schema.json](schemas/baseline.schema.json) | Accepted findings and review reasons |
+| `code-analysis task` output | [ai-task.schema.json](schemas/ai-task.schema.json) | Generated optimization task handed to an agent |
+
+`analysis/overview.json` is rendered document data and has no versioned schema.
+`analysis/review.json` and `analysis/view-context.json` are viewer state.
+Prefer gating CI on `findings.json` or the CLI exit code, pin the analyzer
+version, and treat `raw-facts.json` as reproduction input rather than a public
+API. Schema bodies are not copied into this README so the files stay the single
+source of truth.
 
 The local process exists because a standalone HTML cannot run the source
 extractors. It listens only on loopback and accepts analysis requests
