@@ -10,13 +10,13 @@ import { classifyRole, lineCount, listFiles, snapshotTree, toPosix } from '../sh
 import { matcher } from '../shared/glob.mjs';
 
 export const id = 'cpp';
-export const REVISION = 4;
+export const REVISION = 5;
 export const CALL_MODEL = 'cpp-source-direct-v1';
 const C = /\.c$/;
-const CPP = /\.(?:cc|cpp|cxx|C)$/;
-const INPUT = /\.(?:c|cc|cpp|cxx|C|h|hh|hpp|hxx|inc|ipp|inl|tcc|tpp|def)$/;
+const CPP = /\.(?:cc|cpp|cxx|C|hip)$/;
+const INPUT = /\.(?:c|cc|cpp|cxx|C|hip|h|hh|hpp|hxx|inc|ipp|inl|tcc|tpp|def)$/;
 const DEFAULT_INCLUDE = JSON.parse(fs.readFileSync(new URL('../../config/defaults.json', import.meta.url), 'utf8')).include;
-const CPP_INCLUDE = ['**/*.{c,cc,cpp,cxx,C,h,hh,hpp,hxx,inc,ipp,inl,tcc,tpp,def}'];
+const CPP_INCLUDE = ['**/*.{c,cc,cpp,cxx,C,hip,h,hh,hpp,hxx,inc,ipp,inl,tcc,tpp,def}'];
 const script = fileURLToPath(new URL('./extract.py', import.meta.url));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const inside = (root, file) => {
@@ -90,8 +90,8 @@ export function extractFor(language, root, config, { onCapture } = {}) {
   const sourceBytes = [...tree.contents].filter(([file]) => sourceFile(file));
   const candidates = sourceBytes.map(([file]) => file).filter(file => language === 'c' ? C.test(file) : C.test(file) || CPP.test(file));
   const blocked = tree.names.filter(file => INPUT.test(file) && !sourceFile(file));
-  if (!candidates.length) fail('extract/cpp-no-sources', 'No selected C/C++ translation units are inside the analyzed root.', {
-    subject: { root }, supportedFixes: ['include .c/.cc/.cpp/.cxx/.C sources in the analysis config'],
+  if (!candidates.length) fail('extract/cpp-no-sources', 'No selected C/C++ or HIP translation units are inside the analyzed root.', {
+    subject: { root }, supportedFixes: ['include .c/.cc/.cpp/.cxx/.C/.hip sources in the analysis config'],
   });
   const totalBytes = sourceBytes.reduce((sum, [, bytes]) => sum + bytes.length, 0);
   if (sourceBytes.length > 20000 || totalBytes > 256 * 1024 * 1024) fail('extract/cpp-input-too-large', 'The frozen C/C++ input exceeds this adapter’s 20,000-file or 256 MiB limit.', {

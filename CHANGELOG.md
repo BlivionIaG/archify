@@ -4,6 +4,11 @@ All notable changes are documented here. Format loosely follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- **Code Analysis: Zig and HIP adapters, whole-repository `--language all`.** Zig sources parse through the compiler's `std.zig.Ast`; `.hip` translation units join the C/C++ libclang pipeline with the ROCm and clang resource includes documented; `check --language all` analyzes every detected language under `<out>/<language>`.
+- **Code Analysis report schemas documented.** The module README lists the published JSON Schemas; `findings.json` (`schema_version: 1`) is the consumer contract for CI and review tooling.
+
 ## [3.3.5] — 2026-12-06
 
 ### Fixed

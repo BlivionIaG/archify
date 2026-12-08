@@ -98,6 +98,42 @@ def flags(command, source, directory, sysroot):
     return args
 
 
+def hip_arguments(args, source, library):
+    """Complete HIP parse flags: libclang is not a driver, so the implicit
+    clang resource and ROCm include directories must be supplied explicitly."""
+    hip = Path(source).suffix == ".hip"
+    for index, arg in enumerate(args):
+        if arg in ("-xhip", "-xhip-device"):
+            hip = True
+        elif arg == "-x" and index + 1 < len(args) and args[index + 1].startswith("hip"):
+            hip = True
+    if not hip:
+        return args
+
+    def present(path):
+        return any(arg == path or (arg.startswith("-isystem") and arg[len("-isystem"):] == path) for arg in args)
+
+    extra = []
+
+    def include(path):
+        path = os.path.realpath(path)
+        if os.path.isdir(path) and not present(path):
+            extra.extend(["-isystem", path])
+
+    rocm = next((arg.split("=", 1)[1] for arg in args
+                 if arg.startswith(("--rocm-path=", "--hip-path="))), None)
+    if rocm:
+        include(os.path.join(rocm, "include"))
+    if library:
+        clang = os.path.join(os.path.dirname(os.path.realpath(library)), "clang")
+        if os.path.isdir(clang):
+            for version in sorted(os.listdir(clang), reverse=True):
+                if os.path.isfile(os.path.join(clang, version, "include", "__clang_hip_runtime_wrapper.h")):
+                    include(os.path.join(clang, version, "include"))
+                    break
+    return args + extra
+
+
 def command_scope(args):
     values = {"standards": [], "defines": [], "includePaths": [], "target": None}
     for index, arg in enumerate(args):
@@ -285,6 +321,10 @@ def main(payload):
             version = version.decode("utf-8")
     except Exception as error:
         fail("extract/cpp-libclang-unavailable", "libclang could not be loaded by the Python bindings.", {"reason": str(error)}, ["install libclang matching the Python clang bindings; set ARCHIFY_LIBCLANG to the library path"])
+    try:
+        library = cindex.conf.get_filename()
+    except Exception:
+        library = None
     root = Path(payload["root"]).resolve()
     sources = {name: base64.b64decode(value) for name, value in payload["sources"].items()}
     blocked = set(payload["blocked"])
@@ -328,7 +368,7 @@ def main(payload):
                 directory = command.directory
                 if not os.path.isabs(directory):
                     fail("extract/cpp-command-invalid", "Compilation command directory must be absolute.", {"file": name, "directory": directory})
-                args = flags(command, source, directory, payload["sysroot"])
+                args = hip_arguments(flags(command, source, directory, payload["sysroot"]), source, library)
                 choices.append(args)
             unique = {json.dumps(args, separators=(",", ":")): args for args in choices}
             if len(unique) != 1:
